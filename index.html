@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Agrorobótica • Painel SAFE (Upload + KPIs)</title>
+
+  <!-- SheetJS (XLSX) -->
+  <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+
+  <!-- CSS externo -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="header">
+  <div class="hgrid">
+    <!-- Esquerda: Nome + subtítulo -->
+    <div class="hleft">
+      <div class="brand-text">
+        <div class="brand-title">AGROROBÓTICA</div>
+        <div class="brand-subtitle">
+          <span id="farmName">Fazenda Itamatari</span>
+          • <span class="src">Fonte: Google Sheets (auto)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Centro: Logo -->
+    <div class="hcenter">
+      <img src="assets/logo.png" alt="Agrorobótica" class="logo-img" />
+    </div>
+
+    <!-- Direita: Botão -->
+    <div class="hright">
+      <button class="btn secondary" onclick="location.reload()">Recarregar</button>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <div class="controls">
+    <div class="uploader" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <label class="dz" for="fileInput">📄 Carregar Excel (.xlsx / .xls)</label>
+      <input id="fileInput" type="file" accept=".xlsx,.xls"/>
+    </div>
+    <label>Atividade: <select id="sel"></select></label>
+    <label>Início: <input type="date" id="dateStart"></label>
+    <label>Fim: <input type="date" id="dateEnd"></label>
+    <label>Fazenda: <select id="sheetSel"></select></label>
+    <button class="btn" id="apply">Aplicar</button>
+    <button class="btn secondary" id="clear">Limpar</button>
+  </div>
+
+  <div id="err" class="err"></div>
+
+  <div class="card">
+    <div class="section">RESUMO GERAL</div>
+    <div class="grid-resumo" id="grid-resumo"></div>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <div class="section" id="title-atividade">KPIs —</div>
+    <div class="kpi-wrap">
+      <div class="kpi-donut">
+        <svg width="140" height="140" viewBox="0 0 160 160">
+          <circle class="bg" cx="80" cy="80" r="58" fill="none" stroke="#e9efe9" stroke-width="14"/>
+          <circle id="kpi-fg" cx="80" cy="80" r="58" fill="none" stroke="var(--brand)" stroke-width="14"
+                  stroke-linecap="round" transform="rotate(-90 80 80)"
+                  stroke-dasharray="0 364.42" stroke-dashoffset="0"/>
+          <text id="kpi-pct-txt" x="50%" y="50%" dominant-baseline="middle" text-anchor="middle"
+                font-size="28" font-weight="800">0%</text>
+        </svg>
+      </div>
+      <div style="flex:1;min-width:320px">
+        <div class="kpi-grid">
+          <div class="kpi"><div class="label" id="label-pct">% concluído</div><div class="value" id="kpi-pct">0%</div></div>
+          <div class="kpi"><div class="label" id="label-pt">Processadas / Total</div><div class="value" id="kpi-pt">0 / 0</div></div>
+          <div class="kpi"><div class="label">Restante</div><div class="value" id="kpi-rest">0</div></div>
+          <div class="kpi"><div class="label">Média diária (7d)</div><div class="value" id="kpi-media7">—</div></div>
+          <div class="kpi"><div class="label">Variação semanal</div><div class="value" id="kpi-var">—</div></div>
+          <div class="kpi"><div class="label">ETA (dias)</div><div class="value" id="kpi-eta">—</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- JS externo (mantenha no final do body) -->
+<script src="script.js"></script>
+</body>
+</html>
