@@ -48,7 +48,7 @@ function renderResumo(){
   grid.innerHTML='';
   CUR.stages.forEach(st=>{
     const arr=CUR.series[st]||[]; const proc=arr.reduce((a,b)=>a+(+b||0),0);
-    const isQ = st.toLowerCase()===QUIMICO_NAME.toLowerCase();
+    const isQ = norm(st) === norm(QUIMICO_NAME);
     const html = buildResumoCard(st,proc,(CUR.total||0),isQ,FULL.base_quimico||0);
     const wrap=document.createElement('div'); wrap.innerHTML=html.trim();
     grid.appendChild(wrap.firstChild);
@@ -61,7 +61,7 @@ function renderResumo(){
 function recompute(stage){
   const total=CUR.total||0; const arr=CUR.series[stage]?CUR.series[stage].slice():[];
   const proc=arr.reduce((a,b)=>a+(+b||0),0);
-  const isQ = stage.toLowerCase()===QUIMICO_NAME.toLowerCase();
+  const isQ = norm(stage) === norm(QUIMICO_NAME);
 
   const lblPT = document.getElementById('label-pt');
   const lblPct = document.getElementById('label-pct');
@@ -295,7 +295,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // ---- CONFIG ----
 const SPREADSHEET_ID = '1kX4mCRQtNgX5-TaWBkzUvkI7i2-IgnRG'; // ID da planilha
-const INDEX_SHEET   = 'Index';                                // colunas: Fazenda | Aba | Total | Base_Analises
+const INDEX_SHEET   = 'Index';                                // colunas: Fazenda | Aba | Total | Analise
 const REFRESH_MS    = 5000;                                   // intervalo de atualização
 
 // ---- Helpers GViz (JSONP) ----
@@ -333,15 +333,19 @@ function gvizFetch(sheetName){
 function gvizToAOA(gviz){
   const t = gviz.table;
   const headers = t.cols.map(c => c.label || c.id || '');
+
+  // Prioriza valor bruto numérico; usa .f apenas quando não-numérico
   function fmt(cell) {
     if (!cell) return null;
     if (cell.v instanceof Date) {
       const d = cell.v; const dd=String(d.getDate()).padStart(2,'0'); const mm=String(d.getMonth()+1).padStart(2,'0'); const yy=d.getFullYear();
       return `${dd}/${mm}/${yy}`;
     }
+    if (typeof cell.v === 'number' && Number.isFinite(cell.v)) return cell.v;
     if (cell.f != null && cell.f !== '') return cell.f;
     return cell.v;
   }
+
   const rows = t.rows.map(r => (r.c || []).map(fmt));
   const rowsClean = rows.filter(r => r.some(x => x !== null && x !== ''));
   return [headers, ...rowsClean];
@@ -354,11 +358,10 @@ async function loadCatalog(){
   const headersRaw = (aoa[0]||[]);
   const H = headersRaw.map(h => norm(String(h||''))); // cabeçalhos normalizados
 
-  // helper: acha índice do cabeçalho por vários sinônimos
+  // acha índice do cabeçalho por vários sinônimos
   function findCol(cands){
     for(const c of cands){
       const nc = norm(c);
-      // match exato ou prefixo (ex.: "total(amostras)")
       const i = H.findIndex(h => h===nc || h.startsWith(nc));
       if(i>=0) return i;
     }
@@ -368,17 +371,31 @@ async function loadCatalog(){
   const iFaz   = findCol(['fazenda','farm','cliente','unidade']);
   const iAba   = findCol(['aba','sheet','planilha','guia','tab']);
   const iTotal = findCol(['total','totalamostras','total_amostras','total_amostra','totalgeral']);
-  const iBase  = findCol(['base_analises','base analises','base análises','base','base_quimico','base_química']);
+  // >>> importante: ler "Analise"/"Análise" (e variações) para a base do Químico
+  const iBase  = findCol(['analise','análise','analises','análises','base_analise','base análise','base_analises','base análises','base_quimico','base_química','base']);
 
   if(iFaz<0 || iAba<0) {
     throw new Error("Aba 'Index' precisa ter colunas de fazenda e aba (ex.: 'Fazenda' e 'Aba').");
+    }
+
+  // Parser tolerante a milhar/decimal
+  function toNumberLoose(x){
+    if (typeof x === 'number') return x;
+    if (x == null) return NaN;
+    let s = String(x).trim();
+    if (s === '') return NaN;
+    s = s.replace(/\s+/g,'');
+    if (s.includes(',') && s.includes('.')) s = s.replace(/\./g,'').replace(',', '.');
+    else s = s.replace(',', '.');
+    const n = Number(s);
+    return Number.isFinite(n) ? n : NaN;
   }
 
   const items = aoa.slice(1).map(r => {
     const faz = String(r[iFaz] ?? '').trim();
     const aba = String(r[iAba] ?? '').trim();
-    const tot = (iTotal>=0 ? Number(r[iTotal]) : NaN);
-    const bas = (iBase >=0 ? Number(r[iBase])  : NaN);
+    const tot = (iTotal>=0 ? toNumberLoose(r[iTotal]) : NaN);
+    const bas = (iBase >=0 ? toNumberLoose(r[iBase])  : NaN);
     return { fazenda:faz, aba, total: Number.isFinite(tot)?tot:undefined, base: Number.isFinite(bas)?bas:undefined };
   }).filter(x => x.fazenda && x.aba);
 
@@ -415,7 +432,7 @@ async function loadAndHydrateFor(meta){
     parsed.total = meta.total;
   }
   if (typeof meta.base === 'number' && Number.isFinite(meta.base) && meta.base>0) {
-    parsed.base_quimico = meta.base;
+    parsed.base_quimico = meta.base; // <- usado apenas quando atividade = Químico
   }
 
   hydrate(parsed);
